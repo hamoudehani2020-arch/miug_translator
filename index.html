@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>مترجم miug</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
+    }
+    body {
+      background: #0b1120;
+      color: #f8fafc;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 16px;
+    }
+    .app-container {
+      background: #1e293b;
+      width: 100%;
+      max-width: 540px;
+      border-radius: 22px;
+      padding: 24px;
+      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.5);
+      border: 1px solid #334155;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+    h1 {
+      font-size: 1.3rem;
+      color: #38bdf8;
+    }
+    .badge {
+      background: #0f172a;
+      color: #10b981;
+      padding: 5px 10px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      border: 1px solid #10b98144;
+    }
+    .section {
+      margin-bottom: 16px;
+    }
+    label {
+      display: block;
+      font-size: 0.9rem;
+      color: #94a3b8;
+      margin-bottom: 8px;
+      font-weight: 600;
+    }
+    textarea {
+      width: 100%;
+      height: 120px;
+      background: #0f172a;
+      border: 2px solid #334155;
+      border-radius: 14px;
+      padding: 14px;
+      color: #ffffff;
+      font-size: 1.15rem;
+      resize: none;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    textarea:focus {
+      border-color: #38bdf8;
+    }
+    .output-box {
+      width: 100%;
+      min-height: 130px;
+      background: #020617;
+      border: 2px solid #38bdf8;
+      border-radius: 14px;
+      padding: 16px;
+      color: #38bdf8;
+      font-size: 1.35rem;
+      font-weight: bold;
+      direction: ltr;
+      text-align: left;
+      word-wrap: break-word;
+      white-space: pre-wrap;
+      line-height: 1.5;
+    }
+    .placeholder {
+      color: #475569;
+      font-size: 1rem;
+      font-weight: normal;
+    }
+    .buttons {
+      display: flex;
+      gap: 10px;
+      margin-top: 18px;
+    }
+    button {
+      flex: 1;
+      padding: 13px;
+      border: none;
+      border-radius: 12px;
+      font-size: 0.95rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: transform 0.1s;
+    }
+    button:active {
+      transform: scale(0.96);
+    }
+    .btn-speak {
+      background: #38bdf8;
+      color: #0f172a;
+    }
+    .btn-copy {
+      background: #10b981;
+      color: #0f172a;
+    }
+    .btn-clear {
+      background: #ef4444;
+      color: #ffffff;
+      flex: 0.55;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-container">
+    <div class="header">
+      <h1>🌐 مترجم miug</h1>
+      <span class="badge" id="savedCount">محفوظ: 0 كلمة</span>
+    </div>
+
+    <div class="section">
+      <label for="arabicInput">اكتب أي كلمة، جملة، أو نص طويل بالعربية:</label>
+      <textarea id="arabicInput" placeholder="اكتب أي شيء في العالم هنا..."></textarea>
+    </div>
+
+    <div class="section">
+      <label>الترجمة الإنجليزية:</label>
+      <div class="output-box" id="englishOutput">
+        <span class="placeholder">English translation will appear here...</span>
+      </div>
+    </div>
+
+    <div class="buttons">
+      <button class="btn-speak" onclick="speakEnglish()">🔊 استماع</button>
+      <button class="btn-copy" id="copyBtn" onclick="copyText()">📋 نسخ</button>
+      <button class="btn-clear" onclick="clearAll()">مسح</button>
+    </div>
+  </div>
+
+  <script>
+    const inputEl = document.getElementById('arabicInput');
+    const outputEl = document.getElementById('englishOutput');
+    const savedCountEl = document.getElementById('savedCount');
+    const copyBtn = document.getElementById('copyBtn');
+
+    let timer;
+    let currentTranslation = '';
+
+    let localCache = JSON.parse(localStorage.getItem('ar_en_dictionary') || '{}');
+    updateSavedCounter();
+
+    function updateSavedCounter() {
+      const count = Object.keys(localCache).length;
+      savedCountEl.textContent = `محفوظ: ${count} كلمة`;
+    }
+
+    inputEl.addEventListener('input', () => {
+      clearTimeout(timer);
+      const text = inputEl.value.trim();
+
+      if (!text) {
+        currentTranslation = '';
+        outputEl.innerHTML = '<span class="placeholder">English translation will appear here...</span>';
+        return;
+      }
+
+      if (localCache[text]) {
+        currentTranslation = localCache[text];
+        outputEl.textContent = currentTranslation;
+        return;
+      }
+
+      timer = setTimeout(() => translateUniversal(text), 300);
+    });
+
+    async function translateUniversal(text) {
+      try {
+        const googleUrl = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=ar&tl=en&dt=t&q=${encodeURIComponent(text)}`;
+        const res = await fetch(googleUrl);
+        if (res.ok) {
+          const data = await res.json();
+          const translated = data[0].map(item => item[0]).join('');
+          if (translated) {
+            saveAndDisplay(text, translated);
+            return;
+          }
+        }
+      } catch (e) {}
+
+      try {
+        const backupUrl = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=ar|en`;
+        const res = await fetch(backupUrl);
+        const data = await res.json();
+        if (data && data.responseData && data.responseData.translatedText) {
+          saveAndDisplay(text, data.responseData.translatedText);
+        }
+      } catch (e) {}
+    }
+
+    function saveAndDisplay(original, translated) {
+      currentTranslation = translated;
+      outputEl.textContent = translated;
+
+      localCache[original] = translated;
+      localStorage.setItem('ar_en_dictionary', JSON.stringify(localCache));
+      updateSavedCounter();
+    }
+
+    function speakEnglish() {
+      if (!currentTranslation) return;
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(currentTranslation);
+      utterance.lang = 'en-US';
+      utterance.rate = 0.95;
+      window.speechSynthesis.speak(utterance);
+    }
+
+    function copyText() {
+      if (!currentTranslation) return;
+      navigator.clipboard.writeText(currentTranslation);
+      copyBtn.textContent = '✓ تم النسخ';
+      setTimeout(() => {
+        copyBtn.textContent = '📋 نسخ';
+      }, 1500);
+    }
+
+    function clearAll() {
+      inputEl.value = '';
+      currentTranslation = '';
+      outputEl.innerHTML = '<span class="placeholder">English translation will appear here...</span>';
+    }
+  </script>
+
+</body>
+</html>
