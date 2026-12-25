@@ -19,3 +19,4 @@
 1. قم بتحميل ملف `index.html` أو استنساخ المستودع:
    ```bash
    git clone [https://github.com/miug-translator.git](https://github.com/miug-translator.git)
+(او تنزيل ملف apk من الاصدارات)
